@@ -1,0 +1,28 @@
+name: Build Mechrevo Toolbox
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run kernel safety & protocol unit tests
+        run: |
+          clang++ -std=gnu++17 -O2 -Wall -Wextra -Werror -I kext tests/test_kext_safety.cpp -o /tmp/test_kext_safety
+          /tmp/test_kext_safety
+          python3 tests/test_protocol_math.py
+
+      - name: Build kext, app, widget, mrctl & DMG
+        run: bash build.sh && bash make-dmg.sh
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MechrevoToolbox-macOS
+          path: dist/
