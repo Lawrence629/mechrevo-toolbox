@@ -72,7 +72,7 @@ public struct ECWriteEntry: Sendable {
 
 /// Thread-safe IOKit UserClient connection to MechrevoEC.kext.
 /// Prefers `local_mechrevo_EC` (INOU0000) and transparently falls back to `local_mechrevo_WMI` (PNP0C14).
-public final class ECConnection {
+public final class ECConnection: @unchecked Sendable {
     private var connect: io_connect_t = 0
     private let lock = NSLock()
     public let serviceClass: String

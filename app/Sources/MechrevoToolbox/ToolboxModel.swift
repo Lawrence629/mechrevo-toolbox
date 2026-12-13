@@ -30,7 +30,7 @@ final class ToolboxModel: ObservableObject {
 
     @Published var kbdEffect: KeyboardLightingEffect = .staticColor
     @Published var kbdLevel: Int = 2
-    @Published var kbdColor: RGBColor = .cyan
+    @Published var kbdColor: LEDColor = .cyan
 
     @Published var showHUD: Bool = true {
         didSet { UserDefaults.standard.set(showHUD, forKey: Keys.showHUD) }
@@ -435,7 +435,7 @@ final class ToolboxModel: ObservableObject {
         } catch { lastError = error.localizedDescription }
     }
 
-    func applyKeyboardLighting(effect: KeyboardLightingEffect? = nil, level: Int? = nil, color: RGBColor? = nil, showFeedbackHUD: Bool = false) {
+    func applyKeyboardLighting(effect: KeyboardLightingEffect? = nil, level: Int? = nil, color: LEDColor? = nil, showFeedbackHUD: Bool = false) {
         if let effect { kbdEffect = effect }
         if let level { kbdLevel = min(4, max(0, level)) }
         if let color { kbdColor = color }
@@ -537,7 +537,7 @@ final class ToolboxModel: ObservableObject {
             kbdEffect = eff
         }
         if d.object(forKey: Keys.kbdLevel) != nil { kbdLevel = d.integer(forKey: Keys.kbdLevel) }
-        if let hex = d.string(forKey: Keys.kbdColor), let c = RGBColor(hex: hex) { kbdColor = c }
+        if let hex = d.string(forKey: Keys.kbdColor), let c = LEDColor(hex: hex) { kbdColor = c }
 
         if let data = d.data(forKey: Keys.cpuCurve),
            let decoded = try? JSONDecoder().decode([FanCurvePoint].self, from: data), decoded.count == 8 {

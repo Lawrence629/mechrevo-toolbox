@@ -2,8 +2,8 @@ import Foundation
 import IOKit
 import IOKit.hid
 
-/// RGB color triple (0..255 per channel).
-public struct RGBColor: Codable, Equatable, Hashable, Sendable {
+/// RGB color triple (0..255 per channel) for Mechrevo keyboard lighting.
+public struct LEDColor: Codable, Equatable, Hashable, Sendable {
     public var r: UInt8
     public var g: UInt8
     public var b: UInt8
@@ -27,13 +27,13 @@ public struct RGBColor: Codable, Equatable, Hashable, Sendable {
         String(format: "#%02X%02X%02X", r, g, b)
     }
 
-    public static let white  = RGBColor(r: 255, g: 255, b: 255)
-    public static let cyan   = RGBColor(r: 0, g: 210, b: 255)
-    public static let blue   = RGBColor(r: 40, g: 120, b: 255)
-    public static let green  = RGBColor(r: 30, g: 220, b: 120)
-    public static let orange = RGBColor(r: 255, g: 120, b: 20)
-    public static let purple = RGBColor(r: 170, g: 70, b: 255)
-    public static let red    = RGBColor(r: 255, g: 45, b: 45)
+    public static let white  = LEDColor(r: 255, g: 255, b: 255)
+    public static let cyan   = LEDColor(r: 0, g: 210, b: 255)
+    public static let blue   = LEDColor(r: 40, g: 120, b: 255)
+    public static let green  = LEDColor(r: 30, g: 220, b: 120)
+    public static let orange = LEDColor(r: 255, g: 120, b: 20)
+    public static let purple = LEDColor(r: 170, g: 70, b: 255)
+    public static let red    = LEDColor(r: 255, g: 45, b: 45)
 }
 
 /// Native macOS IOHIDManager driver for Tongfang / Mechrevo ITE 4-Zone USB RGB keyboards
@@ -45,7 +45,7 @@ public struct RGBColor: Codable, Equatable, Hashable, Sendable {
 ///   separately with the 8-byte payload).
 /// - Always sets `save = 0` (RAM only) to avoid eFlash wear/corruption on sleep transitions.
 /// - Paces writes by 20 ms to prevent ITE MCU USB FIFO overrun.
-public final class IteHidKeyboardController {
+public final class IteHidKeyboardController: @unchecked Sendable {
     public static let vendorID: Int  = 0x048D
     public static let productID: Int = 0xCE00
     public static let usagePage: Int = 0xFF12
@@ -84,11 +84,11 @@ public final class IteHidKeyboardController {
 
     /// Sets all 4 zones to the given color (or 4 distinct zone colors) in static mode.
     /// `brightnessLevel`: 0 (off) .. 4 (max).
-    public func setStatic(color: RGBColor, brightnessLevel: Int) -> Bool {
+    public func setStatic(color: LEDColor, brightnessLevel: Int) -> Bool {
         setStatic(zones: [color, color, color, color], brightnessLevel: brightnessLevel)
     }
 
-    public func setStatic(zones: [RGBColor], brightnessLevel: Int) -> Bool {
+    public func setStatic(zones: [LEDColor], brightnessLevel: Int) -> Bool {
         let lvl = min(4, max(0, brightnessLevel))
         if lvl == 0 { return setOff() }
         let light = Self.brightnessMap[lvl]
@@ -103,7 +103,7 @@ public final class IteHidKeyboardController {
         } ?? false
     }
 
-    public func setBreathing(color: RGBColor, brightnessLevel: Int, speedIndex: Int = 2) -> Bool {
+    public func setBreathing(color: LEDColor, brightnessLevel: Int, speedIndex: Int = 2) -> Bool {
         let lvl = min(4, max(0, brightnessLevel))
         if lvl == 0 { return setOff() }
         let light = Self.brightnessMap[lvl]

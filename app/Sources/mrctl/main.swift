@@ -270,7 +270,7 @@ do {
             try dev.setKeyboardLighting(effect: lvl == 0 ? .off : .staticColor, brightnessLevel: lvl, color: .white)
             print("Keyboard backlight level set to \(lvl)/4.")
         case "color":
-            guard args.count >= 3, let rgb = RGBColor(hex: args[2]) else {
+            guard args.count >= 3, let rgb = LEDColor(hex: args[2]) else {
                 die("usage: mrctl kbd color <RRGGBB> [level 1..4]")
             }
             let lvl = args.count >= 4 ? (Int(args[3]) ?? 3) : 3

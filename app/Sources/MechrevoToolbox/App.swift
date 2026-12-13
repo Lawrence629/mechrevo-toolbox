@@ -282,7 +282,7 @@ struct ToolboxView: View {
         }
     }
 
-    private func colorDot(_ rgb: RGBColor, display: Color) -> some View {
+    private func colorDot(_ rgb: LEDColor, display: Color) -> some View {
         let selected = model.kbdEffect == .staticColor && model.kbdColor == rgb && model.kbdLevel > 0
         return Button {
             let lvl = max(1, model.kbdLevel)

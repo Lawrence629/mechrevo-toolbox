@@ -407,27 +407,28 @@ struct FanCurveChartView: View {
 
     private let minTemp: Double = 30
     private let maxTemp: Double = 100
+    private let padL: CGFloat = 32
+    private let padR: CGFloat = 12
+    private let padT: CGFloat = 10
+    private let padB: CGFloat = 22
+
+    private func xFor(_ temp: Int, width w: CGFloat) -> CGFloat {
+        padL + CGFloat((Double(temp) - minTemp) / (maxTemp - minTemp)) * w
+    }
+
+    private func yFor(_ duty: Int, height h: CGFloat) -> CGFloat {
+        padT + (1.0 - CGFloat(duty) / 100.0) * h
+    }
 
     var body: some View {
         GeometryReader { geo in
-            let padL: CGFloat = 32
-            let padR: CGFloat = 12
-            let padT: CGFloat = 10
-            let padB: CGFloat = 22
             let w = max(1, geo.size.width - padL - padR)
             let h = max(1, geo.size.height - padT - padB)
-
-            func xFor(_ temp: Int) -> CGFloat {
-                padL + CGFloat((Double(temp) - minTemp) / (maxTemp - minTemp)) * w
-            }
-            func yFor(_ duty: Int) -> CGFloat {
-                padT + (1.0 - CGFloat(duty) / 100.0) * h
-            }
 
             ZStack(alignment: .topLeading) {
                 // Horizontal grid lines (0%, 25%, 50%, 75%, 100%)
                 ForEach([0, 25, 50, 75, 100], id: \.self) { pct in
-                    let y = yFor(pct)
+                    let y = yFor(pct, height: h)
                     Path { p in
                         p.move(to: CGPoint(x: padL, y: y))
                         p.addLine(to: CGPoint(x: padL + w, y: y))
@@ -442,7 +443,7 @@ struct FanCurveChartView: View {
 
                 // Live CPU temperature marker
                 if let live = liveTempC, live >= 30 && live <= 100 {
-                    let lx = xFor(live)
+                    let lx = xFor(live, width: w)
                     Path { p in
                         p.move(to: CGPoint(x: lx, y: padT))
                         p.addLine(to: CGPoint(x: lx, y: padT + h))
@@ -453,12 +454,12 @@ struct FanCurveChartView: View {
                 // Area fill under curve
                 Path { p in
                     guard let first = points.first else { return }
-                    p.move(to: CGPoint(x: xFor(first.temp), y: padT + h))
+                    p.move(to: CGPoint(x: xFor(first.temp, width: w), y: padT + h))
                     for pt in points {
-                        p.addLine(to: CGPoint(x: xFor(pt.temp), y: yFor(pt.duty)))
+                        p.addLine(to: CGPoint(x: xFor(pt.temp, width: w), y: yFor(pt.duty, height: h)))
                     }
                     if let last = points.last {
-                        p.addLine(to: CGPoint(x: xFor(last.temp), y: padT + h))
+                        p.addLine(to: CGPoint(x: xFor(last.temp, width: w), y: padT + h))
                     }
                     p.closeSubpath()
                 }
@@ -468,9 +469,9 @@ struct FanCurveChartView: View {
                 // Curve stroke
                 Path { p in
                     guard let first = points.first else { return }
-                    p.move(to: CGPoint(x: xFor(first.temp), y: yFor(first.duty)))
+                    p.move(to: CGPoint(x: xFor(first.temp, width: w), y: yFor(first.duty, height: h)))
                     for pt in points.dropFirst() {
-                        p.addLine(to: CGPoint(x: xFor(pt.temp), y: yFor(pt.duty)))
+                        p.addLine(to: CGPoint(x: xFor(pt.temp, width: w), y: yFor(pt.duty, height: h)))
                     }
                 }
                 .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
@@ -482,7 +483,7 @@ struct FanCurveChartView: View {
                         .fill(Color.accentColor)
                         .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
                         .frame(width: 12, height: 12)
-                        .position(x: xFor(pt.temp), y: yFor(pt.duty))
+                        .position(x: xFor(pt.temp, width: w), y: yFor(pt.duty, height: h))
                         .gesture(
                             DragGesture(minimumDistance: 0)
                                 .onChanged { value in
@@ -505,7 +506,7 @@ struct FanCurveChartView: View {
                     Text("\(t)°C")
                         .font(.system(size: 9).monospacedDigit())
                         .foregroundStyle(.secondary)
-                        .position(x: xFor(t), y: padT + h + 11)
+                        .position(x: xFor(t, width: w), y: padT + h + 11)
                 }
             }
         }

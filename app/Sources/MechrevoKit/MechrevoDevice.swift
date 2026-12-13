@@ -206,7 +206,7 @@ public struct ToolboxState: Equatable, Sendable {
 }
 
 /// High-level controller for Mechrevo / Tongfang (Uniwill) laptops on macOS.
-public final class MechrevoDevice {
+public final class MechrevoDevice: @unchecked Sendable {
     public let connection: ECConnection
     public let hidLighting = IteHidKeyboardController()
     public let capabilities: HardwareCapabilities
@@ -616,7 +616,7 @@ public final class MechrevoDevice {
     public func setKeyboardLighting(
         effect: KeyboardLightingEffect,
         brightnessLevel: Int,
-        color: RGBColor = .cyan
+        color: LEDColor = .cyan
     ) throws {
         let lvl = min(4, max(0, brightnessLevel))
         let isOn = (effect != .off) && (lvl > 0)
@@ -649,7 +649,7 @@ public final class MechrevoDevice {
         }
     }
 
-    private func applyEcSingleZoneRGB(isOn: Bool, effect: KeyboardLightingEffect, level: Int, color: RGBColor) throws {
+    private func applyEcSingleZoneRGB(isOn: Bool, effect: KeyboardLightingEffect, level: Int, color: LEDColor) throws {
         let curBl = try connection.readEC(ECReg.backlightWhite)
         var nextBl = curBl
         if isOn {
