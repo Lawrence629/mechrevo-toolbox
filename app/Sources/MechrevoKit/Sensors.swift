@@ -100,7 +100,13 @@ public struct Sensors: Equatable, Sendable {
             let gpuDutyRaw = Int(vals[3])
             if gpuDutyRaw <= 200 { s.gpuFanDutyPercent = min(100, (gpuDutyRaw + 1) / 2) }
 
-            s.acAdapterPlugged = (vals[4] & ECMask.powerStatusDCJack) != 0
+            let pwr = vals[4]
+            if (pwr & ECMask.powerStatusDCJack) != 0 || (pwr & 0x3E) != 0 {
+                s.acAdapterPlugged = true
+            } else {
+                // Models such as GM5AR0O (ProjectID 0x10) leave 0x07CC = 0x00; fall back to AppleSmartBattery.
+                s.acAdapterPlugged = BatteryInfo.read()?.externalConnected ?? false
+            }
         }
 
         // If WMI management is present, prefer immediate 0x1804 / 0x1809 duty readbacks when valid.

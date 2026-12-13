@@ -68,6 +68,9 @@ final class ToolboxModel: ObservableObject {
     private var wakeObserver: NSObjectProtocol?
     private var lastWMIEventTime: Date = .distantPast
     private var lastWMIEventCode: UInt32 = 0
+    private var fanBoostCooldownUntil: Date = .distantPast
+    private var perfModeCooldownUntil: Date = .distantPast
+    private var kbdBacklightCooldownUntil: Date = .distantPast
     private var lastWidgetSnapshot: WidgetSnapshot?
     private var isBusyBatteryPulse = false
 
@@ -230,6 +233,8 @@ final class ToolboxModel: ObservableObject {
 
     func setPerformanceMode(_ mode: PerformanceMode, showFeedbackHUD: Bool = false) {
         guard let dev = device else { return }
+        perfModeCooldownUntil = Date().addingTimeInterval(1.5)
+        fanBoostCooldownUntil = Date().addingTimeInterval(2.5)
         do {
             try dev.setPerformanceMode(mode, customProfile: mode == .custom ? customProfile : nil)
             UserDefaults.standard.set(mode.rawValue, forKey: Keys.savedPerfMode)
@@ -248,6 +253,8 @@ final class ToolboxModel: ObservableObject {
         let safe = customProfile.validated()
         customProfile = safe
         savePreferences()
+        perfModeCooldownUntil = Date().addingTimeInterval(1.5)
+        fanBoostCooldownUntil = Date().addingTimeInterval(2.5)
         do {
             try dev.applyCustomPowerProfile(safe)
             UserDefaults.standard.set(PerformanceMode.custom.rawValue, forKey: Keys.savedPerfMode)
@@ -273,6 +280,7 @@ final class ToolboxModel: ObservableObject {
 
     func setFanAuto(showFeedbackHUD: Bool = false) {
         guard let dev = device else { return }
+        fanBoostCooldownUntil = Date().addingTimeInterval(2.5)
         do {
             try dev.setFanAuto()
             UserDefaults.standard.set(FanControlMode.auto.rawValue, forKey: Keys.savedFanMode)
@@ -287,6 +295,7 @@ final class ToolboxModel: ObservableObject {
 
     func setFanBoost(_ on: Bool, showFeedbackHUD: Bool = false) {
         guard let dev = device else { return }
+        fanBoostCooldownUntil = Date().addingTimeInterval(2.5)
         do {
             try dev.setFanBoost(on)
             UserDefaults.standard.set((on ? FanControlMode.boost : FanControlMode.auto).rawValue, forKey: Keys.savedFanMode)
@@ -305,6 +314,7 @@ final class ToolboxModel: ObservableObject {
         manualCpuPercent = cpu
         manualGpuPercent = gpu
         savePreferences()
+        fanBoostCooldownUntil = Date().addingTimeInterval(2.5)
         do {
             try dev.setManualFanSpeed(cpuPercent: cpu, gpuPercent: gpu)
             UserDefaults.standard.set(FanControlMode.manual.rawValue, forKey: Keys.savedFanMode)
@@ -322,6 +332,7 @@ final class ToolboxModel: ObservableObject {
     func applyFanCurve() {
         guard let dev = device else { return }
         savePreferences()
+        fanBoostCooldownUntil = Date().addingTimeInterval(2.5)
         do {
             try dev.setFanCurve(cpuPoints: cpuCurve, gpuPoints: gpuCurve, linkGpuToCpu: linkCurveToCPU)
             UserDefaults.standard.set(FanControlMode.curve.rawValue, forKey: Keys.savedFanMode)
@@ -442,6 +453,7 @@ final class ToolboxModel: ObservableObject {
         savePreferences()
 
         guard let dev = device else { return }
+        kbdBacklightCooldownUntil = Date().addingTimeInterval(0.6)
         do {
             let eff = (kbdLevel == 0) ? .off : (kbdEffect == .off ? .staticColor : kbdEffect)
             try dev.setKeyboardLighting(effect: eff, brightnessLevel: kbdLevel, color: kbdColor)
@@ -458,7 +470,6 @@ final class ToolboxModel: ObservableObject {
     // MARK: - WMI Hardware Hotkey Dispatch
 
     private func handleHardwareWMIEvent(_ code: UInt32) {
-        // Debounce duplicate firmware bursts within 250 ms.
         let now = Date()
         if code == lastWMIEventCode && now.timeIntervalSince(lastWMIEventTime) < 0.25 {
             return
@@ -466,21 +477,66 @@ final class ToolboxModel: ObservableObject {
         lastWMIEventTime = now
         lastWMIEventCode = code
 
-        if UniwillWMIEvent.modeSwitchCodes.contains(code) {
-            let next = state.performanceMode.nextCycle
-            setPerformanceMode(next, showFeedbackHUD: true)
-        } else if UniwillWMIEvent.fanBoostCodes.contains(code) {
-            setFanBoost(!state.fanBoost, showFeedbackHUD: true)
+        guard let dev = device else { return }
+
+        if UniwillWMIEvent.fanBoostCodes.contains(code) {
+            // Tongfang EC emits 67 (0x43) / 167 (0xA7) echoes whenever 0x0751 bit 6 changes.
+            // Swallow echoes during cooldown to guarantee a ping-pong loop can never occur.
+            guard now >= fanBoostCooldownUntil else {
+                refresh()
+                return
+            }
+            fanBoostCooldownUntil = now.addingTimeInterval(2.5)
+
+            // Read live 0x0751 first: if hardware (Fn+1) or external mrctl ALREADY flipped
+            // Fan Boost, only sync UI + HUD without writing back to EC!
+            let liveBoost: Bool
+            if let r0751 = try? dev.connection.readEC(ECReg.fanBoostClamp) {
+                liveBoost = (r0751 & ECMask.fanBoostClamp) != 0
+            } else {
+                liveBoost = state.fanBoost
+            }
+
+            if liveBoost != state.fanBoost {
+                refresh()
+                if showHUD { HUD.shared.show(.fanBoost(liveBoost)) }
+            } else {
+                setFanBoost(!liveBoost, showFeedbackHUD: true)
+            }
+        } else if UniwillWMIEvent.modeSwitchCodes.contains(code) {
+            guard now >= perfModeCooldownUntil else {
+                refresh()
+                return
+            }
+            perfModeCooldownUntil = now.addingTimeInterval(1.5)
+
+            let oldMode = state.performanceMode
+            if let liveState = try? dev.readState(gpuLowByteMode: gpuLowByteMode),
+               liveState.performanceMode != oldMode {
+                // Firmware already switched performance mode autonomously.
+                self.state = liveState
+                publishWidgetSnapshot()
+                if showHUD { HUD.shared.show(.performance(liveState.performanceMode)) }
+            } else {
+                setPerformanceMode(oldMode.nextCycle, showFeedbackHUD: true)
+            }
+        } else if code == UniwillWMIEvent.kbdBrightEcho {
+            refresh()
+            if showHUD { HUD.shared.show(.keyboardBacklight(level: state.kbdLevel)) }
         } else if code == UniwillWMIEvent.kbdBrightUp {
+            guard now >= kbdBacklightCooldownUntil else { return }
             let nextLvl = min(4, kbdLevel + 1)
             applyKeyboardLighting(effect: kbdEffect == .off ? .staticColor : kbdEffect, level: nextLvl, showFeedbackHUD: true)
         } else if code == UniwillWMIEvent.kbdBrightDown {
+            guard now >= kbdBacklightCooldownUntil else { return }
             let nextLvl = max(0, kbdLevel - 1)
             applyKeyboardLighting(effect: nextLvl == 0 ? .off : kbdEffect, level: nextLvl, showFeedbackHUD: true)
         } else if code == UniwillWMIEvent.kbdBrightCycle {
+            guard now >= kbdBacklightCooldownUntil else { return }
             let nextLvl = (kbdLevel + 1) % 5
             applyKeyboardLighting(effect: nextLvl == 0 ? .off : (kbdEffect == .off ? .staticColor : kbdEffect), level: nextLvl, showFeedbackHUD: true)
         } else if UniwillWMIEvent.kbdBrightDirectRange.contains(code) {
+            guard now >= kbdBacklightCooldownUntil else { return }
             let lvl = Int(code - 59)
             applyKeyboardLighting(effect: lvl == 0 ? .off : (kbdEffect == .off ? .staticColor : kbdEffect), level: lvl, showFeedbackHUD: true)
         } else if code == UniwillWMIEvent.cameraShutter {
