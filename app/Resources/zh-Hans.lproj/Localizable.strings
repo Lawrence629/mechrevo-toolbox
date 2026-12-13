@@ -20,7 +20,8 @@
 /* Sensors & Fan Control */
 "Temperature" = "温度";
 "Fans" = "风扇";
-"Off" = "停转";
+"Off" = "关闭";
+"FanOff" = "停转";
 "Idle / Off" = "休眠 / 未启用";
 "Fan Control" = "风扇控制";
 "Fan Mode" = "风扇模式";
@@ -67,7 +68,7 @@
 
 /* Keyboard & Switches */
 "Fn Lock" = "Fn 锁定";
-"Use media & hotkey shortcuts without holding Fn" = "无需按住 Fn 直接触发顶部快捷键（亮度/音量/背光）";
+"Use media & hotkey shortcuts without holding Fn" = "无需按住 Fn 直接触发顶部快捷键";
 "Keyboard Backlight" = "键盘背光";
 "Static" = "常亮";
 "Rainbow" = "彩虹波浪";

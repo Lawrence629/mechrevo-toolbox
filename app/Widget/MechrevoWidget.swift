@@ -140,7 +140,7 @@ struct WidgetRow: View {
 private func fansText(_ s: WidgetSnapshot) -> Text {
     let values = [s.cpuFanRPM, s.gpuFanRPM].compactMap { $0 }
     if values.isEmpty { return Text(verbatim: "—") }
-    if values.allSatisfy({ $0 == 0 }) { return Text("Off") }
+    if values.allSatisfy({ $0 == 0 }) { return Text("FanOff") }
     return Text(verbatim: values.map { $0.formatted(.number.grouping(.automatic)) }.joined(separator: " · ") + " rpm")
 }
 

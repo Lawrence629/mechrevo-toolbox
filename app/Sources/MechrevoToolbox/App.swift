@@ -62,59 +62,56 @@ struct MechrevoToolboxApp: App {
     }
 
     private var menuBarLabel: some View {
-        let symbol: String = {
-            if !model.driverConnected { return "laptopcomputer" }
-            if model.state.fanBoost { return "wind" }
-            return model.state.performanceMode.symbol
-        }()
-        let summary = buildMenuBarSummary()
-        return HStack(spacing: 4) {
-            Image(systemName: symbol)
-            if !summary.isEmpty {
-                Text(verbatim: summary)
-                    .font(.system(size: 12, weight: .medium).monospacedDigit())
-            }
+        let items = buildMenuBarItems()
+        if let img = MenuBarRenderer.render(items: items) {
+            Image(nsImage: img)
+                .accessibilityLabel("Mechrevo Toolbox, \(model.state.performanceMode.title)")
+        } else {
+            Image(systemName: model.driverConnected ? model.state.performanceMode.symbol : "laptopcomputer")
+                .accessibilityLabel("Mechrevo Toolbox, \(model.state.performanceMode.title)")
         }
-        .accessibilityLabel("Mechrevo Toolbox, \(model.state.performanceMode.title)")
     }
 
-    private func buildMenuBarSummary() -> String {
-        guard model.driverConnected else { return "" }
-        var parts: [String] = []
-
-        if mbShowMode {
-            if model.state.fanBoost {
-                parts.append(L("ModeShort.boost"))
-            } else {
-                switch model.state.performanceMode {
-                case .office:   parts.append(L("ModeShort.office"))
-                case .balanced: parts.append(L("ModeShort.balanced"))
-                case .turbo:    parts.append(L("ModeShort.turbo"))
-                case .custom:   parts.append(L("ModeShort.custom"))
-                }
-            }
+    private func buildMenuBarItems() -> [MenuBarItem] {
+        guard model.driverConnected else {
+            return [MenuBarItem(symbol: "laptopcomputer", fallbackSymbol: nil, text: nil)]
         }
+
+        var items: [MenuBarItem] = []
+
+        // 1. Performance Mode icon (+ optional short text)
+        let modeSymbol = model.state.fanBoost ? "wind" : model.state.performanceMode.symbol
+        let modeText: String? = mbShowMode ? shortModeTitle() : nil
+        items.append(MenuBarItem(symbol: modeSymbol, fallbackSymbol: "gauge", text: modeText))
 
         let s = model.state.sensors
-        var tempParts: [String] = []
+
+        // 2. CPU temperature with chip icon
         if mbShowCPU, let cpu = s.cpuTempC {
-            let prefix = (mbShowGPU && (s.gpuTempC ?? 0) > 0) || mbShowMode || mbShowFans ? "C " : ""
-            tempParts.append("\(prefix)\(cpu)°")
+            items.append(MenuBarItem(symbol: "cpu", fallbackSymbol: nil, text: "\(cpu)°"))
         }
+
+        // 3. GPU temperature with display icon (hidden when dGPU reports 0°C)
         if mbShowGPU, let gpu = s.gpuTempC, gpu > 0 {
-            tempParts.append("G \(gpu)°")
-        }
-        if !tempParts.isEmpty {
-            parts.append(tempParts.joined(separator: " "))
+            items.append(MenuBarItem(symbol: "display", fallbackSymbol: "desktopcomputer", text: "\(gpu)°"))
         }
 
-        if mbShowFans {
-            if let fanText = formatMenuBarFans(s) {
-                parts.append(fanText)
-            }
+        // 4. Dual fan speed with fan icon
+        if mbShowFans, let fanText = formatMenuBarFans(s) {
+            items.append(MenuBarItem(symbol: "fan.fill", fallbackSymbol: "fanblades.fill", text: fanText))
         }
 
-        return parts.joined(separator: "  ")
+        return items
+    }
+
+    private func shortModeTitle() -> String {
+        if model.state.fanBoost { return L("ModeShort.boost") }
+        switch model.state.performanceMode {
+        case .office:   return L("ModeShort.office")
+        case .balanced: return L("ModeShort.balanced")
+        case .turbo:    return L("ModeShort.turbo")
+        case .custom:   return L("ModeShort.custom")
+        }
     }
 
     private func formatMenuBarFans(_ s: Sensors) -> String? {
@@ -136,6 +133,83 @@ struct MechrevoToolboxApp: App {
             if let d2 = s.gpuFanDutyPercent { return "\(d1)%/\(d2)%" }
             return "\(d1)%"
         }
+    }
+}
+
+private struct MenuBarItem {
+    let symbol: String
+    let fallbackSymbol: String?
+    let text: String?
+}
+
+/// Draws multi-metric SF Symbol + monospaced-digit labels into a crisp template NSImage
+/// (`isTemplate = true`), avoiding SwiftUI MenuBarExtra's multi-view truncation quirks and
+/// adapting automatically to light/dark menu bars and wallpapers on macOS 13–26.
+private enum MenuBarRenderer {
+    static func render(items: [MenuBarItem]) -> NSImage? {
+        guard !items.isEmpty else { return nil }
+
+        let height: CGFloat = 22
+        let iconGap: CGFloat = 3
+        let itemGap: CGFloat = 8
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: NSColor.black,
+        ]
+        let symConfig = NSImage.SymbolConfiguration(pointSize: 12.5, weight: .medium)
+
+        struct Measured {
+            let icon: NSImage?
+            let iconSize: NSSize
+            let text: NSAttributedString?
+            let textSize: NSSize
+            var width: CGFloat {
+                let iw = icon != nil ? iconSize.width : 0
+                let tw = text != nil ? ceil(textSize.width) : 0
+                let gap = (icon != nil && text != nil) ? iconGap : 0
+                return iw + gap + tw
+            }
+        }
+
+        var measured: [Measured] = []
+        measured.reserveCapacity(items.count)
+
+        for item in items {
+            let rawIcon = NSImage(systemSymbolName: item.symbol, accessibilityDescription: nil)
+                ?? item.fallbackSymbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+            let icon = rawIcon?.withSymbolConfiguration(symConfig)
+            let iconSize = icon?.size ?? .zero
+            let attrStr = item.text.map { NSAttributedString(string: $0, attributes: attrs) }
+            let textSize = attrStr?.size() ?? .zero
+            measured.append(Measured(icon: icon, iconSize: iconSize, text: attrStr, textSize: textSize))
+        }
+
+        let totalContentWidth = measured.reduce(CGFloat(0)) { $0 + $1.width }
+            + CGFloat(max(0, measured.count - 1)) * itemGap
+        let totalWidth = max(18, ceil(totalContentWidth) + 2)
+
+        let image = NSImage(size: NSSize(width: totalWidth, height: height), flipped: false) { _ in
+            var x: CGFloat = 1
+            for (idx, m) in measured.enumerated() {
+                if idx > 0 { x += itemGap }
+                if let icon = m.icon {
+                    let iy = (height - m.iconSize.height) / 2.0
+                    icon.draw(in: NSRect(x: x, y: iy, width: m.iconSize.width, height: m.iconSize.height),
+                              from: .zero, operation: .sourceOver, fraction: 1.0)
+                    x += m.iconSize.width
+                    if m.text != nil { x += iconGap }
+                }
+                if let text = m.text {
+                    let ty = (height - m.textSize.height) / 2.0
+                    text.draw(at: NSPoint(x: x, y: ty))
+                    x += ceil(m.textSize.width)
+                }
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 }
 
@@ -448,7 +522,7 @@ struct ToolboxView: View {
 
     private func formatRpm(_ rpm: Int?) -> String {
         guard let rpm else { return "—" }
-        return rpm == 0 ? L("Off") : rpm.formatted(.number.grouping(.automatic)) + " rpm"
+        return rpm == 0 ? L("FanOff") : rpm.formatted(.number.grouping(.automatic)) + " rpm"
     }
 
     private func modeAccent(_ mode: PerformanceMode) -> Color {

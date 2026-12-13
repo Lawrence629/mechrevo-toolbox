@@ -59,12 +59,14 @@ struct PanelGlassBackground: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        // Fill the full container rectangle and let macOS's native MenuBarExtra popover
+        // mask clip all four corners to the exact system radius (avoids corner mismatch
+        // between 24 pt inner shapes and 10–12 pt compatibility popovers on macOS 26).
         ZStack {
             if #available(macOS 26.0, *), !reduceTransparency {
-                shape.fill(Self.gradient(scheme))
+                Rectangle().fill(Self.gradient(scheme))
             } else {
-                shape.fill(scheme == .dark ? Color(white: 0.08).opacity(0.97) : Color(white: 0.96).opacity(0.97))
+                Rectangle().fill(scheme == .dark ? Color(white: 0.08).opacity(0.97) : Color(white: 0.96).opacity(0.97))
             }
         }
         .ignoresSafeArea()

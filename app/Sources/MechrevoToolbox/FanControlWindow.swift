@@ -382,7 +382,7 @@ struct FanControlWindow: View {
     private func formatFan(rpm: Int?, duty: Int?) -> String {
         let rpmStr: String
         if let r = rpm {
-            rpmStr = r == 0 ? L("Off") : "\(r) RPM"
+            rpmStr = r == 0 ? L("FanOff") : "\(r) RPM"
         } else {
             rpmStr = "—"
         }
