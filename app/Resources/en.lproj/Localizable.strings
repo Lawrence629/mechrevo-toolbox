@@ -46,6 +46,10 @@
 "ModeShort.custom" = "Custom";
 "ModeShort.boost" = "Boost";
 "Menu Bar Display" = "Menu Bar Display";
+"Layout" = "Layout";
+"Stacked (2 rows)" = "Stacked (2 rows)";
+"Single row" = "Single row";
+"Show performance mode label" = "Show performance mode label";
 "Show performance mode" = "Show performance mode";
 "Show CPU temperature" = "Show CPU temperature";
 "Show GPU temperature" = "Show GPU temperature";

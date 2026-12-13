@@ -5,7 +5,8 @@ import MechrevoKit
 struct SettingsView: View {
     @EnvironmentObject var model: ToolboxModel
     @AppStorage(PanelAppearance.key) private var appearanceRaw = PanelAppearance.auto.rawValue
-    @AppStorage("mbShowMode") private var mbShowMode = true
+    @AppStorage("mbLayout") private var mbLayoutRaw = MenuBarLayoutStyle.stacked.rawValue
+    @AppStorage("mbShowModeText") private var mbShowModeText = false
     @AppStorage("mbShowCPU") private var mbShowCPU = true
     @AppStorage("mbShowGPU") private var mbShowGPU = true
     @AppStorage("mbShowFans") private var mbShowFans = true
@@ -17,6 +18,13 @@ struct SettingsView: View {
         Binding(
             get: { PanelAppearance(rawValue: appearanceRaw) ?? .auto },
             set: { appearanceRaw = $0.rawValue }
+        )
+    }
+
+    private var layoutStyle: Binding<MenuBarLayoutStyle> {
+        Binding(
+            get: { MenuBarLayoutStyle(rawValue: mbLayoutRaw) ?? .stacked },
+            set: { mbLayoutRaw = $0.rawValue }
         )
     }
 
@@ -36,7 +44,7 @@ struct SettingsView: View {
             hardwareTab
                 .tabItem { Label("Hardware", systemImage: "cpu") }
         }
-        .frame(width: 520, height: 470)
+        .frame(width: 520, height: 490)
         .onAppear {
             model.refresh()
             customLimitSlider = Double(model.state.chargeLimitPercent)
@@ -60,7 +68,14 @@ struct SettingsView: View {
             }
 
             Section("Menu Bar Display") {
-                Toggle("Show performance mode", isOn: $mbShowMode)
+                Picker("Layout", selection: layoutStyle) {
+                    ForEach(MenuBarLayoutStyle.allCases) { item in
+                        Text(item.title).tag(item)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                Toggle("Show performance mode label", isOn: $mbShowModeText)
                 Toggle("Show CPU temperature", isOn: $mbShowCPU)
                 Toggle("Show GPU temperature", isOn: $mbShowGPU)
                 Toggle("Show fan speed", isOn: $mbShowFans)

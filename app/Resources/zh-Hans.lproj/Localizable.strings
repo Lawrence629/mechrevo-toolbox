@@ -90,6 +90,10 @@
 "Launch at login" = "登录时自动启动";
 "Show CPU temperature in menu bar" = "在菜单栏显示 CPU 温度";
 "Menu Bar Display" = "菜单栏显示";
+"Layout" = "排列方式";
+"Stacked (2 rows)" = "双行紧凑";
+"Single row" = "单行";
+"Show performance mode label" = "显示性能模式文字（默认仅图标）";
 "Show performance mode" = "显示性能模式";
 "Show CPU temperature" = "显示 CPU 温度";
 "Show GPU temperature" = "显示 GPU 温度";
