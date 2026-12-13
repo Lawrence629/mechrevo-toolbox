@@ -13,6 +13,7 @@ public struct BatteryInfo: Sendable, Equatable {
     public var temperatureC: Double?
     public var voltageMV: Int?
     public var amperageMA: Int?
+    public var adapterWatts: Int?
 
     public init() {}
 
@@ -46,8 +47,17 @@ public struct BatteryInfo: Sendable, Equatable {
         if let t = int("Temperature") { b.temperatureC = Double(t) / 100.0 }
         b.voltageMV = int("Voltage")
         // Amperage is signed, often stored as unsigned 64-bit in IORegistry.
-        if let a = p["Amperage"] as? NSNumber {
-            b.amperageMA = Int(Int32(truncatingIfNeeded: a.int64Value))
+        // Prefer InstantAmperage when non-zero, falling back to Amperage.
+        let instantA = (p["InstantAmperage"] as? NSNumber).map { Int(Int32(truncatingIfNeeded: $0.int64Value)) }
+        let avgA = (p["Amperage"] as? NSNumber).map { Int(Int32(truncatingIfNeeded: $0.int64Value)) }
+        if let ia = instantA, ia != 0 {
+            b.amperageMA = ia
+        } else {
+            b.amperageMA = avgA ?? instantA
+        }
+        if let details = p["AdapterDetails"] as? [String: Any],
+           let aw = (details["Watts"] as? NSNumber)?.intValue, aw > 0 {
+            b.adapterWatts = aw
         }
         return b
     }

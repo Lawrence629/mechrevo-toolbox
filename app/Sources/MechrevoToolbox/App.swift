@@ -12,11 +12,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+enum MenuBarFanFormat: String, CaseIterable, Identifiable {
+    case compact, rpm, duty
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .compact: return "Compact (2.2k/2.3k)"
+        case .rpm:     return "Full RPM (2200/2286)"
+        case .duty:    return "Duty (40%/40%)"
+        }
+    }
+}
+
 @main
 struct MechrevoToolboxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = ToolboxModel()
-    @AppStorage("showMenuBarTemp") private var showMenuBarTemp = true
+
+    @AppStorage("mbShowMode") private var mbShowMode = true
+    @AppStorage("mbShowCPU") private var mbShowCPU = true
+    @AppStorage("mbShowGPU") private var mbShowGPU = true
+    @AppStorage("mbShowFans") private var mbShowFans = true
+    @AppStorage("mbFanFormat") private var mbFanFormatRaw = MenuBarFanFormat.compact.rawValue
+
+    private var fanFormat: MenuBarFanFormat {
+        MenuBarFanFormat(rawValue: mbFanFormatRaw) ?? .compact
+    }
 
     var body: some Scene {
         MenuBarExtra {
@@ -45,13 +67,75 @@ struct MechrevoToolboxApp: App {
             if model.state.fanBoost { return "wind" }
             return model.state.performanceMode.symbol
         }()
-        return HStack(spacing: 3) {
+        let summary = buildMenuBarSummary()
+        return HStack(spacing: 4) {
             Image(systemName: symbol)
-            if showMenuBarTemp, let t = model.state.sensors.cpuTempC {
-                Text("\(t)°").font(.caption.monospacedDigit())
+            if !summary.isEmpty {
+                Text(verbatim: summary)
+                    .font(.system(size: 12, weight: .medium).monospacedDigit())
             }
         }
         .accessibilityLabel("Mechrevo Toolbox, \(model.state.performanceMode.title)")
+    }
+
+    private func buildMenuBarSummary() -> String {
+        guard model.driverConnected else { return "" }
+        var parts: [String] = []
+
+        if mbShowMode {
+            if model.state.fanBoost {
+                parts.append(L("ModeShort.boost"))
+            } else {
+                switch model.state.performanceMode {
+                case .office:   parts.append(L("ModeShort.office"))
+                case .balanced: parts.append(L("ModeShort.balanced"))
+                case .turbo:    parts.append(L("ModeShort.turbo"))
+                case .custom:   parts.append(L("ModeShort.custom"))
+                }
+            }
+        }
+
+        let s = model.state.sensors
+        var tempParts: [String] = []
+        if mbShowCPU, let cpu = s.cpuTempC {
+            let prefix = (mbShowGPU && (s.gpuTempC ?? 0) > 0) || mbShowMode || mbShowFans ? "C " : ""
+            tempParts.append("\(prefix)\(cpu)°")
+        }
+        if mbShowGPU, let gpu = s.gpuTempC, gpu > 0 {
+            tempParts.append("G \(gpu)°")
+        }
+        if !tempParts.isEmpty {
+            parts.append(tempParts.joined(separator: " "))
+        }
+
+        if mbShowFans {
+            if let fanText = formatMenuBarFans(s) {
+                parts.append(fanText)
+            }
+        }
+
+        return parts.joined(separator: "  ")
+    }
+
+    private func formatMenuBarFans(_ s: Sensors) -> String? {
+        switch fanFormat {
+        case .compact:
+            guard let f1 = s.cpuFanRPM else { return nil }
+            let s1 = f1 == 0 ? "0" : String(format: "%.1fk", Double(f1) / 1000.0)
+            if let f2 = s.gpuFanRPM {
+                let s2 = f2 == 0 ? "0" : String(format: "%.1fk", Double(f2) / 1000.0)
+                return "\(s1)/\(s2)"
+            }
+            return s1
+        case .rpm:
+            guard let f1 = s.cpuFanRPM else { return nil }
+            if let f2 = s.gpuFanRPM { return "\(f1)/\(f2)" }
+            return "\(f1)"
+        case .duty:
+            guard let d1 = s.cpuFanDutyPercent else { return nil }
+            if let d2 = s.gpuFanDutyPercent { return "\(d1)%/\(d2)%" }
+            return "\(d1)%"
+        }
     }
 }
 

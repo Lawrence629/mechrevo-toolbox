@@ -5,7 +5,11 @@ import MechrevoKit
 struct SettingsView: View {
     @EnvironmentObject var model: ToolboxModel
     @AppStorage(PanelAppearance.key) private var appearanceRaw = PanelAppearance.auto.rawValue
-    @AppStorage("showMenuBarTemp") private var showMenuBarTemp = true
+    @AppStorage("mbShowMode") private var mbShowMode = true
+    @AppStorage("mbShowCPU") private var mbShowCPU = true
+    @AppStorage("mbShowGPU") private var mbShowGPU = true
+    @AppStorage("mbShowFans") private var mbShowFans = true
+    @AppStorage("mbFanFormat") private var mbFanFormatRaw = MenuBarFanFormat.compact.rawValue
     @State private var customLimitSlider: Double = 80
     @State private var copiedDiag = false
 
@@ -13,6 +17,13 @@ struct SettingsView: View {
         Binding(
             get: { PanelAppearance(rawValue: appearanceRaw) ?? .auto },
             set: { appearanceRaw = $0.rawValue }
+        )
+    }
+
+    private var fanFormat: Binding<MenuBarFanFormat> {
+        Binding(
+            get: { MenuBarFanFormat(rawValue: mbFanFormatRaw) ?? .compact },
+            set: { mbFanFormatRaw = $0.rawValue }
         )
     }
 
@@ -25,7 +36,7 @@ struct SettingsView: View {
             hardwareTab
                 .tabItem { Label("Hardware", systemImage: "cpu") }
         }
-        .frame(width: 500, height: 420)
+        .frame(width: 520, height: 470)
         .onAppear {
             model.refresh()
             customLimitSlider = Double(model.state.chargeLimitPercent)
@@ -44,9 +55,22 @@ struct SettingsView: View {
                     get: { model.launchAtLogin },
                     set: { model.launchAtLogin = $0 }
                 ))
-                Toggle("Show CPU temperature in menu bar", isOn: $showMenuBarTemp)
                 Toggle("Show on-screen HUD for hardware hotkeys", isOn: $model.showHUD)
                 Toggle("Restore performance mode, fan & Fn lock after sleep", isOn: $model.restoreAfterWake)
+            }
+
+            Section("Menu Bar Display") {
+                Toggle("Show performance mode", isOn: $mbShowMode)
+                Toggle("Show CPU temperature", isOn: $mbShowCPU)
+                Toggle("Show GPU temperature", isOn: $mbShowGPU)
+                Toggle("Show fan speed", isOn: $mbShowFans)
+                if mbShowFans {
+                    Picker("Fan speed format", selection: fanFormat) {
+                        ForEach(MenuBarFanFormat.allCases) { fmt in
+                            Text(fmt.title).tag(fmt)
+                        }
+                    }
+                }
             }
 
             Section("Appearance") {
@@ -135,7 +159,7 @@ struct SettingsView: View {
                         LabeledContent("Cycle count", value: "\(c)")
                     }
                     if let w = b.watts {
-                        LabeledContent("Power draw", value: String(format: "%.1f W", w))
+                        LabeledContent("Battery power", value: formatBatteryPower(watts: w, battery: b))
                     }
                     if let t = b.temperatureC {
                         LabeledContent("Battery temperature", value: String(format: "%.1f °C", t))
@@ -144,6 +168,17 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func formatBatteryPower(watts w: Double, battery b: BatteryInfo) -> String {
+        if abs(w) < 0.05 && b.externalConnected == true {
+            return String(format: "0.0 W (%@)", L("AC bypass"))
+        } else if w > 0.05 {
+            return String(format: "+%.1f W (%@)", w, L("Charging"))
+        } else if w < -0.05 {
+            return String(format: "%.1f W (%@)", w, L("Discharging"))
+        }
+        return String(format: "%.1f W", w)
     }
 
     private func chargePresetButton(_ title: LocalizedStringKey, percent: Int) -> some View {
