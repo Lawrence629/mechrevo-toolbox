@@ -61,6 +61,7 @@ struct MechrevoToolboxApp: App {
         }
     }
 
+    @ViewBuilder
     private var menuBarLabel: some View {
         let items = buildMenuBarItems()
         if let img = MenuBarRenderer.render(items: items) {
@@ -146,12 +147,13 @@ private struct MenuBarItem {
 /// (`isTemplate = true`), avoiding SwiftUI MenuBarExtra's multi-view truncation quirks and
 /// adapting automatically to light/dark menu bars and wallpapers on macOS 13–26.
 private enum MenuBarRenderer {
+    private static let iconGap: CGFloat = 3
+    private static let itemGap: CGFloat = 8
+
     static func render(items: [MenuBarItem]) -> NSImage? {
         guard !items.isEmpty else { return nil }
 
         let height: CGFloat = 22
-        let iconGap: CGFloat = 3
-        let itemGap: CGFloat = 8
         let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         let attrs: [NSAttributedString.Key: Any] = [
             .font: font,
@@ -164,10 +166,10 @@ private enum MenuBarRenderer {
             let iconSize: NSSize
             let text: NSAttributedString?
             let textSize: NSSize
-            var width: CGFloat {
+            func width(gapBetween: CGFloat) -> CGFloat {
                 let iw = icon != nil ? iconSize.width : 0
                 let tw = text != nil ? ceil(textSize.width) : 0
-                let gap = (icon != nil && text != nil) ? iconGap : 0
+                let gap = (icon != nil && text != nil) ? gapBetween : 0
                 return iw + gap + tw
             }
         }
@@ -185,7 +187,7 @@ private enum MenuBarRenderer {
             measured.append(Measured(icon: icon, iconSize: iconSize, text: attrStr, textSize: textSize))
         }
 
-        let totalContentWidth = measured.reduce(CGFloat(0)) { $0 + $1.width }
+        let totalContentWidth = measured.reduce(CGFloat(0)) { $0 + $1.width(gapBetween: iconGap) }
             + CGFloat(max(0, measured.count - 1)) * itemGap
         let totalWidth = max(18, ceil(totalContentWidth) + 2)
 
