@@ -161,7 +161,7 @@ struct SettingsView: View {
     private var hardwareTab: some View {
         Form {
             Section("Hardware Switches") {
-                Toggle("Fn Lock (F1–F12 active without Fn)", isOn: Binding(
+                Toggle("Fn Lock (media & shortcuts without Fn)", isOn: Binding(
                     get: { model.state.fnLock },
                     set: { model.setFnLock($0) }
                 ))

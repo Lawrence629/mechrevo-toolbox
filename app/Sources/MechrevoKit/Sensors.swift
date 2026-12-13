@@ -133,23 +133,12 @@ public struct Sensors: Equatable, Sendable {
         case .auto:
             let rpmB = readRPMWord(conn, highAddr: ECReg.secondFanRPMHigh, lowAddr: ECReg.secondFanRPMLowB)
             let rpmA = readRPMWord(conn, highAddr: ECReg.secondFanRPMHigh, lowAddr: ECReg.secondFanRPMLowA)
-            // Prefer the non-zero plausible reading; if both are plausible, prefer the one closer
-            // to CPU fan RPM (since Tongfang dual-fan laptops spin both fans within ~1500 RPM under load)
-            // or 0x046D (GM5/GM6 standard) when tied.
-            if let b = rpmB, let a = rpmA {
-                if b > 0 && a == 0 {
-                    s.gpuFanRPM = b; s.resolvedGpuLowByte = ECReg.secondFanRPMLowB
-                } else if a > 0 && b == 0 {
-                    s.gpuFanRPM = a; s.resolvedGpuLowByte = ECReg.secondFanRPMLowA
-                } else if let cpu = s.cpuFanRPM, cpu > 0 {
-                    if abs(b - cpu) <= abs(a - cpu) {
-                        s.gpuFanRPM = b; s.resolvedGpuLowByte = ECReg.secondFanRPMLowB
-                    } else {
-                        s.gpuFanRPM = a; s.resolvedGpuLowByte = ECReg.secondFanRPMLowA
-                    }
-                } else {
-                    s.gpuFanRPM = b; s.resolvedGpuLowByte = ECReg.secondFanRPMLowB
-                }
+            // Standard Tongfang big-endian secondary fan pair is 0x046C / 0x046D (matching 0x0464 / 0x0465).
+            // Only fall back to legacy 0x046B when 0x046D is unavailable or 0 while 0x046B reports non-zero.
+            if let b = rpmB, b > 0 {
+                s.gpuFanRPM = b; s.resolvedGpuLowByte = ECReg.secondFanRPMLowB
+            } else if let a = rpmA, a > 0 {
+                s.gpuFanRPM = a; s.resolvedGpuLowByte = ECReg.secondFanRPMLowA
             } else if let b = rpmB {
                 s.gpuFanRPM = b; s.resolvedGpuLowByte = ECReg.secondFanRPMLowB
             } else if let a = rpmA {

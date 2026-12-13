@@ -67,7 +67,7 @@
 
 /* Keyboard & Switches */
 "Fn Lock" = "Fn 锁定";
-"Use F1–F12 without holding Fn" = "无需按住 Fn 直接使用 F1–F12";
+"Use media & hotkey shortcuts without holding Fn" = "无需按住 Fn 直接触发顶部快捷键（亮度/音量/背光）";
 "Keyboard Backlight" = "键盘背光";
 "Static" = "常亮";
 "Rainbow" = "彩虹波浪";
@@ -79,8 +79,8 @@
 /* HUD Feedback */
 "On · Maximum cooling" = "已开启 · 满速强冷散热";
 "Off · Auto cooling" = "已关闭 · 恢复自动调速";
-"On · Function keys" = "已开启 · 功能键优先";
-"Off · Media keys" = "已关闭 · 媒体键优先";
+"On · Media & shortcut keys" = "已开启 · 快捷键优先";
+"Off · F1–F12 function keys" = "已关闭 · F1–F12 功能键优先";
 
 /* Settings */
 "General" = "通用";
@@ -123,7 +123,7 @@
 
 /* Hardware Settings */
 "Hardware Switches" = "硬件快捷开关";
-"Fn Lock (F1–F12 active without Fn)" = "Fn 锁定（直接触发 F1–F12）";
+"Fn Lock (media & shortcuts without Fn)" = "Fn 锁定（直接触发媒体/硬件快捷键）";
 "Lock Windows / Command key" = "锁定 Win / Command 键";
 "Built-in Camera Power" = "内置摄像头硬件供电";
 "Driver & System Info" = "驱动与系统信息";

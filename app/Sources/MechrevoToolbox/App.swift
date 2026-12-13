@@ -221,7 +221,7 @@ struct ToolboxView: View {
         PanelCard {
             PanelRow(
                 title: "Fn Lock",
-                subtitle: "Use F1–F12 without holding Fn",
+                subtitle: "Use media & hotkey shortcuts without holding Fn",
                 symbol: "keyboard.fill",
                 color: .blue
             ) {

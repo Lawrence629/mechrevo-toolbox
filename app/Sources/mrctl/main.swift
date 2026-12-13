@@ -126,6 +126,8 @@ do {
         guard let listener = WMIEventListener(handler: { code in
             let name: String
             if UniwillWMIEvent.modeSwitchCodes.contains(code) { name = "Q-Key / Performance Mode" }
+            else if code == 168 { name = "Mode State Echo" }
+            else if code == 50 { name = "Mode Indicator Echo" }
             else if UniwillWMIEvent.fanBoostCodes.contains(code) { name = "Fn+1 / Fan Boost" }
             else if code == UniwillWMIEvent.kbdBrightUp { name = "Fn+F7 / Backlight Up" }
             else if code == UniwillWMIEvent.kbdBrightDown { name = "Fn+F6 / Backlight Down" }

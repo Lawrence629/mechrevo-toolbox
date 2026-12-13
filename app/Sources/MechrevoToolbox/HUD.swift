@@ -255,7 +255,7 @@ extension HUDContent {
         HUDContent(
             title: L("Fn Lock"),
             row: .state(symbol: on ? "lock.fill" : "lock.open.fill",
-                        text: on ? L("On · Function keys") : L("Off · Media keys"))
+                        text: on ? L("On · Media & shortcut keys") : L("Off · F1–F12 function keys"))
         )
     }
 
